@@ -1,4 +1,8 @@
 # Atwater Study Plot, UT. Water year 2024, HRRR forcing extracted at the plot.
+# Two HRRR cells are bundled: 'open' (106 m away, no canopy; the one used in
+# the AGU 2026 talk) and 'forested' (nearest cell, canopy-adjusted radiation
+# and wind). The plot is a clearing, so its solar matches the open cell and
+# its longwave and wind sit between the two.
 # Timestamped CSV, so no start time to assert. Times in the file are UTC;
 # output is reported in local standard time.
 name: Atwater WY2024 HRRR
@@ -10,11 +14,18 @@ site:
 
 forcing:
   format: csv
-  file: ../data/atwater_hrrr/jordan_bilinear_forcing_40.5915_-111.6378_nearest_wy2024.csv
+  file: ../data/atwater_hrrr/open/jordan_bilinear_forcing_40.5915_-111.6378_nearest_c-1_r0_wy2024.csv
+  # forested: ../data/atwater_hrrr/forested/jordan_bilinear_forcing_40.5915_-111.6378_nearest_wy2024.csv
   columns: hrrr_extract
   timezone: UTC                       # times in the file
   output_timezone: Etc/GMT+7          # report in MST, like the in situ run
   window: {start: '2023-10-01 00:00', end: '2024-06-30 23:00'}   # in output_timezone; matches in situ
+
+observations:
+  file: ../data/atwater/observations/atwater_obs_hourly.csv
+  time_column: time_MST
+  depth_column: depth_m
+  swe_column: snotel_swe_mm
 
 precip:
   phase: file

@@ -35,16 +35,20 @@ def plot_swe_depth(outputs, title='', observed=None, figsize=(11, 6.5)):
         lw = 1.8 if label == 'baseline' else 1.2
         axes[0].plot(o.index, o['m_s'], lw=lw, label=label)
         axes[1].plot(o.index, o['z_s'], lw=lw, label=label)
-    if 'swe' in observed:
-        s = observed['swe']
-        axes[0].plot(s.index, s.values, 'k.', ms=3, label='observed')
-    if 'depth' in observed:
-        s = observed['depth']
-        axes[1].plot(s.index, s.values, 'k.', ms=3, label='observed')
+    marks = {}
+    for name in sorted(observed, key=lambda n: '_' in n):
+        s = observed[name]
+        ax = axes[1] if name.endswith('depth') else axes[0]
+        who = name.rsplit('_', 1)[0] if '_' in name else 'observed'
+        mk = marks.setdefault(who, ['k.', 'kD', 'ks', 'k^'][len(marks) % 4])
+        ax.plot(s.index, s.values, mk, ms=3 if mk == 'k.' else 4,
+                mfc='none' if mk != 'k.' else None, label=who)
     _tidy(axes[0], 'SWE (mm)', f'{title} snow water equivalent'.strip())
     _tidy(axes[1], 'depth (m)', 'Snow depth')
     if len(runs) > 1 or observed:
         axes[0].legend(fontsize=8, frameon=False)
+        if observed:
+            axes[1].legend(fontsize=8, frameon=False)
     fig.tight_layout()
     return fig
 

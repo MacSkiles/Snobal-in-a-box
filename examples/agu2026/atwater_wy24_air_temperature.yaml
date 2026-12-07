@@ -1,0 +1,53 @@
+# AGU 2026: what does a 1-2 C air temperature error (or warming) do?
+#
+# Atwater Study Plot, WY2024, in situ forcing. HRRR runs 1.2-1.7 C colder
+# than the station here, so a shift of this size is a realistic forcing
+# error as well as a warming scenario.
+#
+# Each shift is run three ways, which add up (roughly) to the full response:
+#   both    air temperature, humidity (RH held), longwave (sky emissivity
+#           held) and precipitation temperature all shift, so phase and new
+#           snow density follow the lookup table
+#   energy  the same meteorology, but phase and density kept at baseline
+#   phase   only the lookup table moves (threshold_shift = -dT), no change
+#           to the energy balance
+name: Atwater WY2024 air temperature
+
+site:
+  elevation_ft: 8765
+  height_file: ../../data/atwater/Atwater_WY24_inheight.properties.input
+  snow_file: ../../data/atwater/Atwater_WY24_snow.properties.input
+
+forcing:
+  format: input
+  data_file: ../../data/atwater/Atwater_WY24_snobal_Data.input
+  precip_file: ../../data/atwater/Atwater_WY24_snobal_PrecipFile.input
+  water_year: 2024
+  timezone: Etc/GMT+7
+
+precip:
+  rain_temperature: dewpoint_wet
+  phase: table
+  density: table
+
+model:
+  min_height_above_snow: 0.5     # deep years can bury the 5 m sensors
+
+observations:
+  file: ../../data/atwater/observations/atwater_obs_hourly.csv
+  time_column: time_MST
+  depth_column: depth_m
+  swe_column: snotel_swe_mm
+
+scenarios:
+  -2C:              {T_offset: -2.0, hold_rh: true, lw_with_T: true}
+  -2C energy only:  {T_offset: -2.0, hold_rh: true, lw_with_T: true, rebuild_phase: false}
+  -2C phase only:   {precip_T_offset: -2.0}
+  -1C:              {T_offset: -1.0, hold_rh: true, lw_with_T: true}
+  +1C:              {T_offset: 1.0, hold_rh: true, lw_with_T: true}
+  +2C:              {T_offset: 2.0, hold_rh: true, lw_with_T: true}
+  +2C energy only:  {T_offset: 2.0, hold_rh: true, lw_with_T: true, rebuild_phase: false}
+  +2C phase only:   {precip_T_offset: 2.0}
+
+output:
+  dir: ../../output

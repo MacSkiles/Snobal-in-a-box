@@ -19,15 +19,24 @@ forcing:
 precip:
   # 'file' would use the split already in the precip file, but a file
   # split cannot respond to warming. The lookup table was reverse-engineered
-  # from these files, so baseline and scenarios share one scheme.
+  # from these files, so baseline and scenarios share one scheme. Wet-hour
+  # precipitation temperature is the dew point, the rule these files follow.
+  rain_temperature: dewpoint_wet
   phase: table
   density: table
   phase_temperature: T_pp
 
+observations:
+  file: ../data/atwater/observations/atwater_obs_hourly.csv
+  time_column: time_MST
+  depth_column: depth_m          # plot SR50
+  swe_column: snotel_swe_mm      # SNOTEL 1308 pillow next to the plot
+
 scenarios:
-  +2C:                {T_offset: 2.0}
-  +2C energy only:    {T_offset: 2.0, rebuild_phase: false}
-  +2C phase only:     {threshold_shift: -2.0}
+  # as in the AGU 2026 talk: relative humidity and sky emissivity held
+  +2C:                {T_offset: 2.0, hold_rh: true, lw_with_T: true}
+  +2C energy only:    {T_offset: 2.0, hold_rh: true, lw_with_T: true, rebuild_phase: false}
+  +2C phase only:     {precip_T_offset: 2.0}
 
 output:
   dir: ../output

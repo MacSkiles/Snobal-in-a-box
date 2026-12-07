@@ -36,7 +36,8 @@ from snobal_box._pysnobal.core.constants import FREEZE
 from snobal_box.phase import PHASE_TABLE
 
 __all__ = ['apply_precip_scheme', 'PHASE_SCHEMES', 'DENSITY_SCHEMES',
-           'DEFAULT_PRECIP', 'dewpoint_C', 'precip_partition']
+           'DEFAULT_PRECIP', 'dewpoint_C', 'precip_partition',
+           'precip_temperature', 'satvp_water']
 
 DEFAULT_PRECIP = dict(scale=1.0, phase='auto', phase_params={},
                       phase_temperature='T_pp', density='auto',
@@ -49,6 +50,50 @@ def dewpoint_C(e_a_Pa):
     (Alduchov and Eskridge 1996 coefficients)."""
     lg = np.log(np.maximum(np.asarray(e_a_Pa, dtype=float), 1e-3) / 610.94)
     return 243.04 * lg / (17.625 - lg)
+
+
+def satvp_water(T_C):
+    """Saturation vapor pressure over water (Pa), Magnus form."""
+    T_C = np.asarray(T_C, dtype=float)
+    return 611.2 * np.exp(17.62 * T_C / (243.12 + T_C))
+
+
+def _dewpoint_ice_scaled_C(T_a_C, e_a_Pa):
+    """Dew point (C) as used to build the Atwater precipitation files:
+    below 0 C the vapor pressure is first scaled by e_sat,water/e_sat,ice
+    (humidity reported over ice), capped at saturation over water, then
+    inverted with Magnus (17.67, 243.5)."""
+    T = np.asarray(T_a_C, dtype=float)
+    e = np.asarray(e_a_Pa, dtype=float)
+    esw = 611.2 * np.exp(17.67 * T / (T + 243.5))
+    esi = 611.15 * np.exp(22.452 * T / (T + 272.55))
+    e = np.minimum(np.where(T < 0, e * esw / esi, e), esw)
+    g = np.log(np.maximum(e, 1e-3) / 611.2)
+    return 243.5 * g / (17.67 - g)
+
+
+def precip_temperature(df, which):
+    """Precipitation temperature T_pp (K) derived from the meteorology.
+
+    T_a           air temperature
+    dewpoint      dew point every hour
+    dewpoint_wet  dew point (ice-scaled, see _dewpoint_ice_scaled_C) in hours
+                  with precipitation, air temperature otherwise. This is
+                  the rule the Atwater WY2022 and WY2024 precipitation
+                  files follow, and the one used in the AGU 2026 runs.
+    """
+    T_C = (df['T_a'] - FREEZE).to_numpy()
+    if which == 'T_a':
+        return df['T_a'].copy()
+    if which == 'dewpoint':
+        return pd.Series(dewpoint_C(df['e_a'].to_numpy()) + FREEZE,
+                         index=df.index)
+    if which == 'dewpoint_wet':
+        wet = (df['m_pp'] > 0).to_numpy()
+        Td = _dewpoint_ice_scaled_C(T_C, df['e_a'].to_numpy())
+        return pd.Series(np.where(wet, Td, T_C) + FREEZE, index=df.index)
+    raise ValueError(f'rain_temperature must be keep, T_a, dewpoint or '
+                     f'dewpoint_wet, not {which!r}')
 
 
 # ------------------------------------------------------------ phase schemes
@@ -158,10 +203,8 @@ def apply_precip_scheme(forcing, precip=None, verbose=False):
 
     if 'T_pp' not in df or df['T_pp'].isna().all():
         df['T_pp'] = df['T_a']           # no precip temperature: use air
-    if cfg['rain_temperature'] == 'T_a':
-        df['T_pp'] = df['T_a']
-    elif cfg['rain_temperature'] == 'dewpoint':
-        df['T_pp'] = dewpoint_C(df['e_a'].to_numpy()) + FREEZE
+    if cfg['rain_temperature'] != 'keep':
+        df['T_pp'] = precip_temperature(df, cfg['rain_temperature'])
 
     # evaluating the scheme at (T - shift) moves every threshold by +shift
     T = _phase_temperature_C(df, cfg['phase_temperature']) \

@@ -1,0 +1,48 @@
+# Template for a warm-winter site of your own, in the style of the WY2026
+# Utah sites in the AGU 2026 talk (Snowbasin, Wasatch Peaks Ranch,
+# Sundance). Those forcings are not distributed here; point the paths at
+# your own files and run
+#
+#   python examples/agu2026/run_agu2026.py air_temperature threshold_density --extra my_site.yaml
+#
+# or run this file directly with `snobal-box run`.
+#
+# Why these sites mattered: at Atwater WY2021-25 only 1-13% of precipitation
+# fell between -1.5 and +1 C, where the lookup table switches from snow to
+# rain, so phase barely responds to a 1-2 C shift. At the WY2026 warm sites
+# 27-55% did, and phase and density carried about half to three quarters of
+# the mean depth loss at +2 C.
+name: My warm site WY2026
+
+site:
+  elevation_ft: 7500                 # your site
+  height_file: my_site/My_inheight.properties.input
+  snow_file: my_site/My_snow.properties.input     # snow on the ground at start, if any
+
+forcing:
+  format: input
+  data_file: my_site/My_snobal_Data.input
+  precip_file: my_site/My_snobal_PrecipFile.input
+  start: '2025-12-31 13:00'          # first record, local standard time
+  timezone: Etc/GMT+7
+
+precip:
+  rain_temperature: dewpoint_wet     # T_pp = dew point in wet hours
+  phase: table
+  density: table
+
+model:
+  min_height_above_snow: 0.5
+
+# observations:
+#   file: my_site/my_depth.csv
+#   time_column: time
+#   depth_column: depth_m
+
+scenarios:
+  +2C:              {T_offset: 2.0, hold_rh: true, lw_with_T: true}
+  +2C energy only:  {T_offset: 2.0, hold_rh: true, lw_with_T: true, rebuild_phase: false}
+  +2C phase only:   {precip_T_offset: 2.0}
+
+output:
+  dir: output

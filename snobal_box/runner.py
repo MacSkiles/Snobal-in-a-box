@@ -21,7 +21,8 @@ from snobal_box._pysnobal.core.constants import FREEZE
 from snobal_box.config import load_config, dump_config
 from snobal_box.forcing import (read_input_forcing, read_csv_forcing,
                                 read_input_heights, read_input_snow, MET_COLS)
-from snobal_box.precip import apply_precip_scheme, resolve_auto
+from snobal_box.precip import (apply_precip_scheme, resolve_auto,
+                               precip_temperature, satvp_water)
 from snobal_box.align import find_start
 from snobal_box.metrics import (season_metrics, compare, mass_balance,
                                 read_observations)
@@ -38,16 +39,28 @@ RANGES = {
 
 SCENARIO_KNOBS = {
     'T_offset': 0.0,        # C added to air and precipitation temperature
+    'precip_T_offset': 0.0, # C added to precipitation temperature only:
+                            # phase and density follow it, energy balance
+                            # unchanged ("phase only" warming)
     'solar_scale': 1.0,     # multiplies net solar
     'lw_offset': 0.0,       # W/m2 added to incoming longwave
     'wind_scale': 1.0,      # multiplies wind
     'vapor_scale': 1.0,     # multiplies vapor pressure
     'precip_scale': 1.0,    # multiplies precipitation mass (on top of config)
+    'snowfall_scale': 1.0,  # multiplies the snow part of precipitation only
+                            # (gauge undercatch of snow; rain unchanged)
     'rho_snow_scale': 1.0,  # multiplies new snow density
     'threshold_shift': 0.0, # C; positive = rain/snow boundary warmer = MORE snow
     'rebuild_phase': None,  # False keeps the baseline phase under T_offset
+    'hold_rh': False,       # with T_offset: scale e_a so relative humidity
+                            # is unchanged (otherwise e_a is kept)
+    'lw_with_T': False,     # with T_offset: scale I_lw by (T_a'/T_a)^4,
+                            # i.e. keep the sky emissivity
     'precip': None,         # override any precip setting, e.g. {phase: dai2008}
 }
+# A scenario may also carry ``model:`` with any key of the config's model
+# block (melt_compaction, min_height_above_snow, ...), applied to that
+# scenario only.
 
 
 # ---------------------------------------------------------------- loading
@@ -203,9 +216,21 @@ def scenario_forcing(raw, precip_cfg=None, **knobs):
     notes = []
 
     df = raw.copy()
-    df['T_a'] += k['T_offset']
+    if precip.get('rain_temperature', 'keep') != 'keep':
+        # derive T_pp from the baseline meteorology, then warm it with the
+        # air, so the precipitation temperature moves by exactly T_offset
+        df['T_pp'] = precip_temperature(df, precip['rain_temperature'])
+        precip['rain_temperature'] = 'keep'
+    pre = df.copy()                       # baseline met, T_pp resolved
+    dT = k['T_offset']
+    if dT and k['hold_rh']:
+        T_C = df['T_a'] - FREEZE
+        df['e_a'] *= satvp_water(T_C + dT) / satvp_water(T_C)
+    if dT and k['lw_with_T']:
+        df['I_lw'] *= ((df['T_a'] + dT) / df['T_a']) ** 4
+    df['T_a'] += dT
     if 'T_pp' in df:
-        df['T_pp'] += k['T_offset']
+        df['T_pp'] += dT + k['precip_T_offset']
     df['S_n'] *= k['solar_scale']
     df['I_lw'] += k['lw_offset']
     df['u'] *= k['wind_scale']
@@ -213,7 +238,7 @@ def scenario_forcing(raw, precip_cfg=None, **knobs):
 
     rebuild = k['rebuild_phase']
     if rebuild is None:
-        rebuild = bool(k['T_offset'])
+        rebuild = bool(k['T_offset'] or k['precip_T_offset'])
     needs_scheme = rebuild or precip['threshold_shift']
     if needs_scheme and precip['phase'] == 'file':
         precip['phase'] = 'table'
@@ -222,20 +247,22 @@ def scenario_forcing(raw, precip_cfg=None, **knobs):
         if precip['density'] == 'file':
             precip['density'] = 'table'
 
-    if rebuild or not k['T_offset']:
+    if rebuild or not (k['T_offset'] or k['precip_T_offset']):
         df = apply_precip_scheme(df, precip)
     else:
         # warm the air but keep the baseline's rain/snow split and density:
         # isolates the energy-balance response from the phase response
-        base = apply_precip_scheme(raw, precip)
+        base = apply_precip_scheme(pre, precip)
         df['percent_snow'] = base['percent_snow']
         df['rho_snow'] = base['rho_snow']
         df['m_pp'] = base['m_pp']
-        df['T_pp'] = base['T_pp'] + k['T_offset']
-        notes.append('phase and density held at baseline (rebuild_phase: '
-                     'false)')
+        df['T_pp'] = base['T_pp'] + k['precip_T_offset']
+        notes.append('precipitation phase, density and temperature held at '
+                     'baseline (rebuild_phase: false)')
 
     df['m_pp'] *= k['precip_scale']
+    if k['snowfall_scale'] != 1.0:
+        df['m_pp'] *= 1.0 + (k['snowfall_scale'] - 1.0) * df['percent_snow']
     df['rho_snow'] *= k['rho_snow_scale']
     notes.append(f"phase={precip['phase']} density={precip['density']} "
                  f"on {precip['phase_temperature']}")
@@ -246,6 +273,7 @@ def scenario_forcing(raw, precip_cfg=None, **knobs):
 
 _FALLBACKS = []
 _PATCHED = False
+_MIN_HEIGHT = [None]   # floor on sensor height above the snow, m
 
 
 def _patch_hle1():
@@ -260,6 +288,9 @@ def _patch_hle1():
     original = L.hle1
 
     def hle1_safe(press, ta, ts, za, ea, es, zq, u, zu, z0):
+        floor = _MIN_HEIGHT[0]
+        if floor:
+            za, zq, zu = max(za, floor), max(zq, floor), max(zu, floor)
         h, le, e, status = original(press, ta, ts, za, ea, es, zq, u, zu, z0)
         if status == 0:
             return h, le, e, status
@@ -285,16 +316,26 @@ def _patch_hle1():
 
 
 def run_forcing(forcing, heights, snow, elevation_m, max_h2o_vol=0.01,
-                max_z_s_0=0.25):
-    """Run snobal over a ready forcing frame. Returns (output, n_fallbacks)."""
+                max_z_s_0=0.25, melt_compaction=None, min_height_above_snow=None):
+    """Run snobal over a ready forcing frame. Returns (output, n_fallbacks).
+
+    melt_compaction        {max_density, B}: densification by liquid water
+                           (snobal default 550 kg/m3, B 0.4)
+    min_height_above_snow  floor (m) on the wind/temperature sensor height
+                           above the snow surface; for snow deeper than the
+                           sensors are high (snobal would otherwise fail)
+    """
     _patch_hle1()
     _FALLBACKS.clear()
+    _MIN_HEIGHT[0] = min_height_above_snow
     cols = ['S_n', 'I_lw', 'T_a', 'e_a', 'u', 'T_g', 'm_pp',
             'percent_snow', 'rho_snow', 'T_pp']
     with warnings.catch_warnings():
         warnings.simplefilter('ignore')
         out = _run_core(forcing[cols], snow, heights, elevation=elevation_m,
-                        max_h2o_vol=max_h2o_vol, max_z_s_0=max_z_s_0)
+                        max_h2o_vol=max_h2o_vol, max_z_s_0=max_z_s_0,
+                        melt_compaction=melt_compaction)
+    _MIN_HEIGHT[0] = None
     out = out.set_index('date_time')
     out.index.name = 'time'
     return out, len(_FALLBACKS)
@@ -320,6 +361,7 @@ def _summarize(label, out, forcing, snow, n_fb, notes, obs, heights):
     row['depth_peak_m'] = d.get('depth_peak')
     row['depth_peak_date'] = d.get('depth_peak_date')
     row['depth_melt_out_date'] = d.get('depth_melt_out_date')
+    row['depth_mean_m'] = round(float(out['z_s'].mean()), 4)
     row.update(mass_balance(out, forcing, init_swe))
     m_pp = forcing['m_pp'].sum()
     row['precip_mm'] = round(float(m_pp), 1)
@@ -331,7 +373,7 @@ def _summarize(label, out, forcing, snow, n_fb, notes, obs, heights):
     row['max_depth_over_wind_height'] = round(
         float(out['z_s'].max() / heights['z_u']), 3)
     for name, series in obs.items():
-        col = 'z_s' if name == 'depth' else 'm_s'
+        col = 'z_s' if name.endswith('depth') else 'm_s'
         row.update(compare(out[col], series, name))
     row['notes'] = '; '.join(notes)
     return row
@@ -349,6 +391,8 @@ def run_config(config, verbose=True, write=True, only=None):
                             cfg['forcing']['output_timezone']
                             or cfg['forcing']['timezone']) \
         if cfg['observations'] else {}
+    lo, hi = raw.index[0], raw.index[-1]
+    obs = {k: v.loc[(v.index >= lo) & (v.index <= hi)] for k, v in obs.items()}
 
     scenarios = {'baseline': {}}
     scenarios.update(cfg['scenarios'] or {})
@@ -357,10 +401,15 @@ def run_config(config, verbose=True, write=True, only=None):
 
     rows, outputs, forcings = [], {}, {}
     for label, knobs in scenarios.items():
+        knobs = dict(knobs or {})
+        model = dict(cfg['model'], **(knobs.pop('model', None) or {}))
         forcing, notes = scenario_forcing(raw, cfg['precip'], **knobs)
+        if model != cfg['model']:
+            notes.append('model: ' + ', '.join(
+                f'{k}={v}' for k, v in model.items()
+                if cfg['model'].get(k) != v))
         out, n_fb = run_forcing(forcing, heights, snow,
-                                cfg['site']['elevation_m'],
-                                **cfg['model'])
+                                cfg['site']['elevation_m'], **model)
         row = _summarize(label, out, forcing, snow, n_fb, notes, obs,
                          heights)
         rows.append(row)
