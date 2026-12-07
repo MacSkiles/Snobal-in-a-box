@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Snobal in a box</title>
+<meta name="description" content="Run the snobal point snow energy and mass balance model from one YAML file, with bundled forcing from Atwater Study Plot (UT) and Swamp Angel Study Plot (CO), or your own hourly data.">
+<meta property="og:title" content="Snobal in a box">
+<meta property="og:description" content="The snobal point snow model, plug and play: one YAML file, bundled forcings, scenarios and evaluation.">
+<meta property="og:image" content="https://macskiles.github.io/snobal-in-a-box/img/full_record.webp">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>❄</text></svg>">
+<style>
+  :root {
+    --bg: #172b40;          /* matches the talk figures */
+    --bg-deep: #0f1e2e;
+    --panel: #1e3650;
+    --line: #2c4a69;
+    --text: #e8eef5;
+    --muted: #a9bccf;
+    --blue: #6aaef0;
+    --orange: #f28c4b;
+    --gold: #f2c14b;
+    --max: 1120px;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+    font-size: 17px; line-height: 1.6; -webkit-font-smoothing: antialiased;
+  }
+  a { color: var(--blue); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  code, pre { font-family: "JetBrains Mono", ui-monospace, Menlo, monospace; font-size: 0.88em; }
+  :not(pre) > code { background: var(--panel); padding: 0.1em 0.35em; border-radius: 4px; }
+  .wrap { max-width: var(--max); margin: 0 auto; padding: 0 24px; }
+
+  /* nav */
+  nav {
+    position: sticky; top: 0; z-index: 10;
+    background: rgba(15, 30, 46, 0.85); backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--line);
+  }
+  nav .wrap { display: flex; align-items: center; gap: 28px; height: 58px; }
+  nav .brand { font-weight: 700; color: var(--text); letter-spacing: -0.01em; margin-right: auto; }
+  nav .brand span { color: var(--blue); }
+  nav a.link { color: var(--muted); font-size: 15px; }
+  nav a.link:hover { color: var(--text); text-decoration: none; }
+  @media (max-width: 720px) { nav a.link.opt { display: none; } }
+
+  /* hero */
+  header.hero {
+    position: relative; overflow: hidden;
+    background: linear-gradient(180deg, var(--bg-deep) 0%, var(--bg) 100%);
+    padding: 96px 0 0;
+  }
+  .hero h1 {
+    font-size: clamp(44px, 7vw, 84px); line-height: 1.02; margin: 0 0 20px;
+    font-weight: 800; letter-spacing: -0.035em;
+  }
+  .hero h1 em { font-style: normal; color: var(--blue); }
+  .hero p.lede { font-size: clamp(18px, 2.2vw, 22px); color: var(--muted); max-width: 640px; margin: 0 0 32px; }
+  .buttons { display: flex; flex-wrap: wrap; gap: 12px; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 12px 20px; border-radius: 8px; font-weight: 600; font-size: 15px;
+    border: 1px solid var(--line); color: var(--text); background: var(--panel);
+  }
+  .btn:hover { text-decoration: none; border-color: var(--blue); }
+  .btn.primary { background: var(--blue); border-color: var(--blue); color: #0b1826; }
+  .btn.primary:hover { background: #8ac0f4; }
+  .hero svg.ridge { display: block; width: 100%; height: auto; margin-top: 64px; }
+  .flake { position: absolute; color: #fff; opacity: 0.5; animation: fall linear infinite; pointer-events: none; }
+  @keyframes fall { from { transform: translateY(-40px); } to { transform: translateY(620px); } }
+  @media (prefers-reduced-motion: reduce) { .flake { display: none; } }
+
+  /* sections */
+  section { padding: 88px 0; }
+  section.alt { background: var(--bg-deep); }
+  .eyebrow { color: var(--orange); font-weight: 600; font-size: 14px; letter-spacing: 0.08em; text-transform: uppercase; margin: 0 0 8px; }
+  h2 { font-size: clamp(30px, 4vw, 42px); line-height: 1.15; letter-spacing: -0.02em; margin: 0 0 16px; font-weight: 700; }
+  h3 { font-size: 20px; margin: 0 0 8px; font-weight: 600; }
+  .intro { color: var(--muted); max-width: 720px; margin: 0 0 40px; font-size: 18px; }
+
+  .grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 24px; }
+  .card p { margin: 0; color: var(--muted); font-size: 16px; }
+  .card .icon { font-size: 26px; margin-bottom: 10px; }
+
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; align-items: start; }
+  .two > * { min-width: 0; }
+  .two.wide-right { grid-template-columns: 2fr 3fr; }
+  @media (max-width: 860px) { .two, .two.wide-right { grid-template-columns: 1fr; } }
+
+  pre {
+    background: #0b1826; border: 1px solid var(--line); border-radius: 10px;
+    padding: 18px 20px; overflow-x: auto; margin: 0 0 16px; line-height: 1.55; color: #d6e2ee;
+  }
+  pre .c { color: #6f8aa5; }
+  pre .k { color: var(--gold); }
+  pre .s { color: #9fd49a; }
+  .step { display: flex; gap: 14px; align-items: baseline; margin: 0 0 8px; }
+  .step b { color: var(--blue); font-size: 14px; }
+
+  figure { margin: 0; }
+  figure img { width: 100%; height: auto; display: block; border-radius: 10px; border: 1px solid var(--line); }
+  figcaption { color: var(--muted); font-size: 15px; margin-top: 12px; }
+  .finding { margin-bottom: 72px; }
+  .finding:last-child { margin-bottom: 0; }
+  .finding h3 { font-size: 24px; letter-spacing: -0.01em; }
+  .finding p.claim { color: var(--muted); max-width: 820px; margin: 0 0 20px; }
+
+  .sites { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; }
+  .site h3 { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+  .site h3 small { color: var(--muted); font-weight: 500; font-size: 14px; }
+  .site ul { margin: 12px 0 0; padding-left: 18px; color: var(--muted); font-size: 15.5px; }
+  .site li { margin-bottom: 4px; }
+  .site.soon { border-style: dashed; opacity: 0.8; }
+
+  .cite {
+    background: var(--panel); border-left: 3px solid var(--gold); border-radius: 0 10px 10px 0;
+    padding: 18px 22px; margin: 32px 0 0; color: var(--text); font-size: 16px;
+  }
+  .cite p { margin: 0 0 10px; }
+  .cite p:last-child { margin: 0; color: var(--muted); font-size: 15px; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 15.5px; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; font-size: 13px; text-transform: uppercase; letter-spacing: 0.05em; }
+  td code { white-space: nowrap; }
+
+  footer { border-top: 1px solid var(--line); padding: 40px 0 56px; color: var(--muted); font-size: 14.5px; }
+  footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="wrap">
+    <a class="brand" href="#">snobal<span>-in-a-</span>box</a>
+    <a class="link" href="#quickstart">Quickstart</a>
+    <a class="link opt" href="#sites">Sites &amp; data</a>
+    <a class="link opt" href="#science">Science</a>
+    <a class="link" href="https://github.com/MacSkiles/snobal-in-a-box">GitHub</a>
+  </div>
+</nav>
+
+<header class="hero">
+  <div id="flakes" aria-hidden="true"></div>
+  <div class="wrap">
+    <p class="eyebrow">Point snow energy &amp; mass balance</p>
+    <h1>Snobal,<br><em>in a box.</em></h1>
+    <p class="lede">Run the snobal snow model from a single YAML file, with bundled hourly forcing from two mountain study plots or your own station or HRRR data. Pure Python, no compiled code, no gridded setup.</p>
+    <div class="buttons">
+      <a class="btn primary" href="#quickstart">Get started</a>
+      <a class="btn" href="https://colab.research.google.com/github/MacSkiles/snobal-in-a-box/blob/main/notebooks/snobal_box_quickstart.ipynb">▶ Open in Colab</a>
+      <a class="btn" href="https://github.com/MacSkiles/snobal-in-a-box">GitHub</a>
+      <a class="btn" href="https://doi.org/10.5281/zenodo.24948522">Data · DOI 10.5281/zenodo.24948522</a>
+    </div>
+  </div>
+  <!-- Snowpack ridge: depth-like profile, observed (white) over modeled (blue) -->
+  <svg class="ridge" viewBox="0 0 1440 220" preserveAspectRatio="none" aria-hidden="true">
+    <path fill="#22405f" d="M0,220 L0,170 C120,165 180,140 260,138 C340,136 360,110 430,104 C520,96 560,72 640,70 C720,68 760,44 840,40 C930,36 960,58 1030,64 C1110,72 1150,110 1220,140 C1290,168 1360,182 1440,186 L1440,220 Z"/>
+    <path fill="none" stroke="#6aaef0" stroke-width="3" d="M0,172 C120,168 180,146 260,144 C340,142 360,118 430,112 C520,104 560,82 640,80 C720,78 760,56 840,52 C930,48 960,70 1030,78 C1110,86 1150,122 1220,150 C1290,174 1360,186 1440,190"/>
+    <path fill="none" stroke="#ffffff" stroke-width="3" d="M0,170 C120,165 180,140 260,138 C340,136 360,110 430,104 C520,96 560,72 640,70 C720,68 760,44 840,40 C930,36 960,58 1030,64 C1110,72 1150,110 1220,140 C1290,168 1360,182 1440,186"/>
+    <rect y="200" width="1440" height="20" fill="#172b40"/>
+  </svg>
+</header>
+
+<section>
+  <div class="wrap">
+    <p class="eyebrow">What it is</p>
+    <h2>A two-layer snowpack model you can run in a minute</h2>
+    <p class="intro">snobal (Marks et al., 1999) is the point model inside iSnobal. snobal-box wraps it so a site, a water year and a set of experiments fit in one configuration file, and every run comes back with the numbers you would compute anyway.</p>
+    <div class="grid3">
+      <div class="card"><div class="icon">⚙️</div><h3>One YAML file</h3><p>Forcing, site heights, initial snow, precipitation phase and density schemes, and scenarios all live in one configuration. Each run writes the fully resolved config next to its output.</p></div>
+      <div class="card"><div class="icon">🌨️</div><h3>Bring your own forcing</h3><p>Hourly CSV with timestamps (presets for snobal columns and HRRR extracts) or the classic snobal <code>.input</code> file pair. Timezone-aware throughout.</p></div>
+      <div class="card"><div class="icon">🧪</div><h3>Built-in experiments</h3><p>Warming split into energy and phase, rain/snow thresholds, Dai (2008) phase, new snow density, gauge undercatch, melt compaction: one line per scenario.</p></div>
+      <div class="card"><div class="icon">📈</div><h3>Snow statistics out</h3><p>Peak SWE and date, half-melt date, melt-out, depletion rate, rain on snow, sublimation and a mass closure check, plus bias, RMSE and timing errors against observations.</p></div>
+      <div class="card"><div class="icon">🏔️</div><h3>Two study plots bundled</h3><p>Atwater Study Plot, UT and Swamp Angel Study Plot, CO: station forcing, HRRR forcing at open and forested cells, depth, SWE and snow pits.</p></div>
+      <div class="card"><div class="icon">☁️</div><h3>Runs anywhere</h3><p>pip install from GitHub, or open the quickstart notebook in Google Colab and upload your own forcing with no local setup.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="alt" id="quickstart">
+  <div class="wrap">
+    <p class="eyebrow">Quickstart</p>
+    <h2>Install, configure, run</h2>
+    <p class="intro">Python 3.9 or newer. The bundled examples run against the data in the repository, so the first run needs nothing else.</p>
+    <div class="two">
+      <div>
+        <div class="step"><b>1</b><span>Install from GitHub</span></div>
+<pre>pip install git+https://github.com/MacSkiles/snobal-in-a-box</pre>
+        <div class="step"><b>2</b><span>Start a site, check its forcing, run it</span></div>
+<pre>snobal-box init  my_site               <span class="c"># template</span>
+snobal-box check my_site/my_site.yaml   <span class="c"># check forcing</span>
+snobal-box run   my_site/my_site.yaml   <span class="c"># run it</span></pre>
+        <div class="step"><b>3</b><span>Or drive it from Python</span></div>
+<pre><span class="k">import</span> snobal_box <span class="k">as</span> sb
+res = sb.run_config(<span class="s">'examples/atwater_wy25_insitu.yaml'</span>)
+res.summary               <span class="c"># one row per scenario</span>
+res.outputs[<span class="s">'baseline'</span>]   <span class="c"># hourly model output</span></pre>
+      </div>
+      <div>
+        <div class="step"><b>A</b><span>A configuration, with scenarios</span></div>
+<pre><span class="k">name:</span> atwater_wy25
+<span class="k">forcing:</span>
+  <span class="k">format:</span> input
+  <span class="k">water_year:</span> 2025
+  <span class="k">timezone:</span> Etc/GMT+7
+<span class="k">precip:</span>
+  <span class="k">phase:</span> table      <span class="c"># or threshold, dai2008...</span>
+  <span class="k">density:</span> table    <span class="c"># or hedstrom_pomeroy...</span>
+  <span class="k">rain_temperature:</span> dewpoint_wet
+<span class="k">scenarios:</span>
+  <span class="k">+2C:</span>
+    {T_offset: 2.0, hold_rh: true, lw_with_T: true}
+  <span class="k">+2C energy only:</span>
+    {T_offset: 2.0, hold_rh: true, lw_with_T: true,
+     rebuild_phase: false}
+  <span class="k">undercatch:</span> {snowfall_scale: 1.15}
+  <span class="k">denser new snow:</span> {rho_snow_scale: 1.75}</pre>
+        <p style="color:var(--muted);font-size:15px;margin:0">Abbreviated; see <a href="https://github.com/MacSkiles/snobal-in-a-box/tree/main/examples"><code>examples/</code></a> for complete files and the <a href="https://github.com/MacSkiles/snobal-in-a-box#readme">README</a> for every option.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="model">
+  <div class="wrap">
+    <div class="two wide-right" style="align-items:center">
+      <div>
+        <p class="eyebrow">How it works</p>
+        <h2>Energy in, mass in, snowpack out</h2>
+        <p style="color:var(--muted)">snobal solves the energy and mass balance of a two-layer snowpack every hour: a surface active layer up to 25 cm and a lower layer. Net solar, incoming longwave, air temperature, humidity, wind and ground heat drive the energy balance. Precipitation mass and temperature set the mass input, and the precipitation temperature decides how much falls as snow and how dense it is when it lands.</p>
+        <p style="color:var(--muted)">That last step is a lookup table in most setups, and it is where snobal-box makes it easy to swap in other phase and density schemes and see what changes.</p>
+      </div>
+      <figure><img src="img/schematic.webp" alt="Schematic of snobal: energy inputs (net solar, incoming longwave, air temperature, humidity, wind) from above, mass inputs (precipitation amount and temperature, giving percent snow and new snow density) from the left, ground heat from below, a two-layer snowpack, and outputs of SWE, depth, density, snow temperature and surface water input." loading="lazy"></figure>
+    </div>
+  </div>
+</section>
+
+<section class="alt" id="sites">
+  <div class="wrap">
+    <p class="eyebrow">Sites &amp; data</p>
+    <h2>Two long-running study plots, ready to run</h2>
+    <p class="intro">All forcing is hourly. Each site has station forcing, HRRR forcing extracted at an open and a forested 100 m cell, and observations to evaluate against. The data are archived on Zenodo under CC-BY-4.0.</p>
+    <div class="sites">
+      <div class="card site">
+        <h3>Atwater Study Plot, UT <small>2672 m</small></h3>
+        <p>Little Cottonwood Canyon, Wasatch Range. 40.59 N, 111.64 W.</p>
+        <ul>
+          <li>Station forcing WY2020–WY2026</li>
+          <li>HRRR forcing WY2021–WY2024, open and forested cells</li>
+          <li>Plot SR50 snow depth 2018–2026</li>
+          <li>SNOTEL 1308 SWE and depth WY2023–WY2026</li>
+        </ul>
+      </div>
+      <div class="card site">
+        <h3>Swamp Angel Study Plot, CO <small>3371 m</small></h3>
+        <p>Red Mountain Pass, San Juan Mountains. 37.91 N, 107.71 W.</p>
+        <ul>
+          <li>Station forcing WY2006–WY2025</li>
+          <li>HRRR forcing WY2021–WY2024, open and forested cells</li>
+          <li>Sonic depth WY2004–WY2025, snow scale SWE WY2025</li>
+          <li>242 snow pits WY2007–WY2025</li>
+        </ul>
+      </div>
+      <div class="card site soon">
+        <h3>Senator Beck Study Plot, CO <small>coming</small></h3>
+        <p>The alpine companion to Swamp Angel, next on the list.</p>
+        <ul><li>Or add your own site: <code>snobal-box init</code> writes a template for any hourly record.</li></ul>
+      </div>
+    </div>
+    <div class="cite">
+      <p>Skiles, S. M. (2026). Hourly point forcing and snow observations for Snobal at Atwater Study Plot (Utah) and Swamp Angel Study Plot (Colorado) (Version 1.0) [Data set]. Zenodo. <a href="https://doi.org/10.5281/zenodo.24948522">https://doi.org/10.5281/zenodo.24948522</a></p>
+      <p>Swamp Angel data are collected and provided by the <a href="https://snowstudies.org">Center for Snow and Avalanche Studies</a>; please acknowledge CSAS and cite <a href="https://doi.org/10.1002/2013WR013711">Landry et al. (2014)</a>. Atwater Study Plot is described in <a href="https://doi.org/10.1002/hyp.14558">Skiles, Clark and Ragar (2022)</a>. HRRR 100 m runs prepared by J. Michelle Hu. Alta Guard gauge data courtesy of the UDOT Snow Safety Program.</p>
+    </div>
+  </div>
+</section>
+
+<section id="science">
+  <div class="wrap">
+    <p class="eyebrow">AGU 2026</p>
+    <h2>What the box has already shown</h2>
+    <p class="intro">The bundled data and <code>examples/agu2026/</code> are the point runs behind the AGU 2026 talk <em>Precipitation Phase and Density Parameterization: A Source of Snow Mass Balance Bias in Headwater Basins</em> (Skiles, Hu and Strong). One script reproduces every number, about 170 runs in 3 minutes on 4 cores.</p>
+
+    <div class="finding">
+      <h3>Snow depth can look right for the wrong reason</h3>
+      <p class="claim">With measured forcing, snobal gets peak depth within a few percent but peak SWE 16–20% low. The gauge under-catches snow and the lookup table's new snow density is too low, so too little mass builds too much depth. Snowfall ×1.15 and new snow density ×1.75 bring peak SWE within 5–8% with depth about unchanged.</p>
+      <figure><img src="img/compensating_errors.webp" alt="WY2025 SWE at Atwater and Swamp Angel: observed SWE exceeds cumulative gauge precipitation, and snobal SWE driven by measured precipitation is 16% low at Atwater and 20% low at Swamp Angel." loading="lazy"><figcaption>WY2025. Observed SWE (SNOTEL 1308 at Atwater, snow scale at Swamp Angel), cumulative gauge precipitation, and snobal SWE.</figcaption></figure>
+    </div>
+
+    <div class="finding">
+      <h3>Every year at both plots</h3>
+      <p class="claim">Station-forced snobal against observed depth and SWE across the full record: Atwater WY2020–2026 and Swamp Angel WY2006–2025, with Swamp Angel snow pit SWE.</p>
+      <figure><img src="img/full_record.webp" alt="Snow depth and SWE for every water year at Atwater and Swamp Angel, observed versus snobal, with WY2025 highlighted and Swamp Angel snow pit SWE as points." loading="lazy"><figcaption>Thin lines, each year; bold, WY2025. Points, Swamp Angel snow pits.</figcaption></figure>
+    </div>
+
+    <div class="finding">
+      <h3>HRRR forcing runs low on SWE</h3>
+      <p class="claim">HRRR precipitation is 48–65% of the station gauge at Atwater and 79–86% at Swamp Angel, and HRRR air temperature is 1.2–1.7 °C colder. At these cold, high sites the precipitation amount matters far more than its phase.</p>
+      <figure><img src="img/hrrr_vs_station.webp" alt="WY2024 snow depth and SWE at Atwater and Swamp Angel for HRRR-forced and station-forced snobal against observations. HRRR-forced SWE at Atwater peaks near 650 mm against about 1200 mm observed." loading="lazy"><figcaption>WY2024, HRRR open cell vs station forcing. RMSE over WY2021–2024 in each panel.</figcaption></figure>
+    </div>
+
+    <div class="finding">
+      <h3>A degree or two matters most where snow falls near freezing</h3>
+      <p class="claim">+2 °C cuts mean depth 7–27% at Atwater in WY2021–25, but 41% in the warm WY2026 winter, where rain/snow phase and new snow density carry most of the loss. At other Utah warm-winter sites in WY2026 the loss was 27–49%.</p>
+      <figure><img src="img/warming.webp" alt="Change in mean snow depth for air temperature from -2 to +2 C. Atwater WY2021-25 changes by -7 to -20% at +2 C; WY2026 sites change by -27 to -49%." loading="lazy"><figcaption>Air temperature ±2 °C with the standard phase and density lookup. WY2026 Snowbasin, Sundance and Wasatch Peaks forcing are not distributed; <code>warm_site_template.yaml</code> sets up the same experiment for your own site.</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<section class="alt" id="cite">
+  <div class="wrap">
+    <p class="eyebrow">License &amp; credit</p>
+    <h2>Open code, open data</h2>
+    <table>
+      <tr><th>What</th><th>License</th><th>Cite</th></tr>
+      <tr><td>snobal-box code</td><td>MIT</td><td><a href="https://github.com/MacSkiles/snobal-in-a-box">github.com/MacSkiles/snobal-in-a-box</a></td></tr>
+      <tr><td>Physics core (PySnobal 0.2.3)</td><td>CC0, US government work</td><td>Marks, D., Domingo, J., Susong, D., Link, T. and Garen, D. (1999), Hydrological Processes 13, 1935–1959</td></tr>
+      <tr><td>Forcing and observations</td><td>CC-BY-4.0</td><td><a href="https://doi.org/10.5281/zenodo.24948522">doi:10.5281/zenodo.24948522</a>, plus CSAS / Landry et al. (2014) for Swamp Angel</td></tr>
+    </table>
+    <p style="color:var(--muted);margin-top:28px">snobal is also the point engine of iSnobal, the distributed model. snobal-box is for single sites: testing forcing, parameterizations and scenarios before they go into a basin run.</p>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span>Snobal in a box · University of Utah</span>
+    <span><a href="https://github.com/MacSkiles/snobal-in-a-box">GitHub</a> · <a href="https://doi.org/10.5281/zenodo.24948522">Zenodo</a> · <a href="https://github.com/MacSkiles/snobal-in-a-box/issues">Issues</a></span>
+  </div>
+</footer>
+
+<script>
+  // a few slow snowflakes in the hero
+  (function () {
+    var box = document.getElementById('flakes');
+    if (!box || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    for (var i = 0; i < 28; i++) {
+      var f = document.createElement('span');
+      f.className = 'flake'; f.textContent = '❄';
+      f.style.left = (Math.random() * 100) + '%';
+      f.style.top = '-30px';
+      f.style.fontSize = (8 + Math.random() * 12) + 'px';
+      f.style.opacity = (0.15 + Math.random() * 0.4).toFixed(2);
+      f.style.animationDuration = (12 + Math.random() * 18) + 's';
+      f.style.animationDelay = (-Math.random() * 30) + 's';
+      box.appendChild(f);
+    }
+  })();
+</script>
+</body>
+</html>
