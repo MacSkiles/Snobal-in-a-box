@@ -96,7 +96,8 @@ def test_energy_only_scenario_keeps_phase(with_tpp):
     assert warm['percent_snow'].iloc[0] < base['percent_snow'].iloc[0]
     assert held['percent_snow'].iloc[0] == base['percent_snow'].iloc[0]
     assert (held['T_a'] == warm['T_a']).all()
-    assert np.allclose(held['T_pp'], warm['T_pp'])
+    # precipitation (phase, density and temperature) stays at baseline
+    assert np.allclose(held['T_pp'], base['T_pp'])
 
 
 def test_find_start_recovers_known_offset():
@@ -135,3 +136,67 @@ def test_short_csv_run_closes_mass(tmp_path):
     assert list(s.index) == ['baseline', '+2C']
     assert (s['closure_residual_mm'].abs() < 0.5).all()
     assert os.path.exists(res.paths['summary'])
+
+
+def test_talk_warming_knobs():
+    raw = _frame([-5.0, 0.0, 5.0])
+    pc = {'phase': 'table', 'density': 'table'}
+    w, _ = scenario_forcing(raw, pc, T_offset=2.0, hold_rh=True,
+                            lw_with_T=True)
+    from snobal_box.precip import satvp_water
+    rh0 = raw['e_a'] / satvp_water(raw['T_a'] - 273.16)
+    rh1 = w['e_a'] / satvp_water(w['T_a'] - 273.16)
+    assert np.allclose(rh0, rh1)
+    assert np.allclose(w['I_lw'] / raw['I_lw'],
+                       ((raw['T_a'] + 2) / raw['T_a']) ** 4)
+    # phase only: same phase as the full warming, energy balance untouched
+    ph, _ = scenario_forcing(raw, pc, precip_T_offset=2.0)
+    assert np.allclose(ph['percent_snow'], w['percent_snow'])
+    assert np.allclose(ph['T_a'], raw['T_a'])
+    assert np.allclose(ph['e_a'], raw['e_a'])
+    assert np.allclose(ph['T_pp'], w['T_pp'])
+
+
+def test_snowfall_scale_leaves_rain_alone():
+    raw = _frame([-5.0, 5.0])
+    pc = {'phase': 'table', 'density': 'table'}
+    base, _ = scenario_forcing(raw, pc)
+    f, _ = scenario_forcing(raw, pc, snowfall_scale=1.15)
+    assert base['percent_snow'].tolist() == [1.0, 0.0]
+    assert np.allclose(f['m_pp'], [1.15, 1.0])
+
+
+def test_dewpoint_wet_only_in_wet_hours():
+    raw = _frame([-3.0, -3.0])
+    raw['m_pp'] = [1.0, 0.0]
+    f = apply_precip_scheme(raw, {'phase': 'table', 'density': 'table',
+                                  'rain_temperature': 'dewpoint_wet'})
+    T = f['T_pp'] - 273.15
+    assert T.iloc[0] < -3.0                      # dew point below air temp
+    assert np.isclose(T.iloc[1], raw['T_a'].iloc[1] - 273.15)
+
+
+def test_melt_compaction_and_observation_list(tmp_path):
+    obs = tmp_path / 'obs.csv'
+    t = pd.read_csv(TEMPLATE_CSV)['time']
+    pd.DataFrame({'time': t, 'd': np.linspace(0.5, 0.4, len(t)), 's': np.linspace(150, 140, len(t))}).to_csv(obs, index=False)
+    cfg = {
+        'name': 'template', 'site': {'elevation_m': 2670,
+                                     'heights': {'z_u': 5, 'z_t': 5,
+                                                 'z_0': 0.003, 'z_g': 0.15},
+                                     'initial_snow': {'depth_m': 0.5,
+                                                      'density': 300}},
+        'forcing': {'format': 'csv', 'file': TEMPLATE_CSV},
+        'precip': {'phase': 'linear', 'density': 'hedstrom_pomeroy'},
+        'observations': [
+            {'file': str(obs), 'depth_column': 'd'},
+            {'name': 'pits', 'file': str(obs), 'swe_column': 's'}],
+        'scenarios': {'soft': {'T_offset': 6.0, 'model': {
+            'melt_compaction': {'max_density': 300, 'B': 0.4}}},
+                      'hard': {'T_offset': 6.0}},
+        'output': {'dir': str(tmp_path), 'figures': False},
+    }
+    s = sb.run_config(cfg, verbose=False).summary
+    assert 'depth_rmse' in s and 'pits_swe_rmse' in s
+    assert 'melt_compaction' in s.loc['soft', 'notes']
+    assert (s['closure_residual_mm'].abs() < 0.5).all()

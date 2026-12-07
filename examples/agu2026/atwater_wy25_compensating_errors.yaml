@@ -1,0 +1,41 @@
+# AGU 2026: "snow depth can look right for the wrong reason".
+#
+# Atwater Study Plot, WY2025, in situ forcing. The baseline matches observed
+# depth but is short on SWE: the gauge under-catches snow (the SNOTEL pillow
+# gains 15-35% more than the gauge in winter) and the lookup table's new snow
+# density is too low, so too little mass is spread over too much depth.
+# The scenario fixes both and the depth stays about the same.
+name: Atwater WY2025 compensating errors
+
+site:
+  elevation_ft: 8765
+  height_file: ../../data/atwater/Atwater_WY25_inheight.properties.input
+  snow_file: ../../data/atwater/Atwater_WY25_snow.properties.input
+
+forcing:
+  format: input
+  data_file: ../../data/atwater/Atwater_WY25_snobal_Data.input
+  precip_file: ../../data/atwater/Atwater_WY25_snobal_PrecipFile.input
+  water_year: 2025
+  timezone: Etc/GMT+7
+
+precip:
+  rain_temperature: dewpoint_wet   # T_pp = dew point in wet hours (Atwater rule)
+  phase: table
+  density: table
+
+observations:
+  file: ../../data/atwater/observations/atwater_obs_hourly.csv
+  time_column: time_MST
+  depth_column: depth_m          # plot SR50
+  swe_column: snotel_swe_mm      # SNOTEL 1308 pillow, next to the plot
+
+scenarios:
+  undercatch + denser new snow:
+    snowfall_scale: 1.15         # snow part of precip only; rain unchanged
+    rho_snow_scale: 1.75         # new snow density
+    model:
+      melt_compaction: {max_density: 480, B: 1.0}   # snobal: 550, 0.4
+
+output:
+  dir: ../../output

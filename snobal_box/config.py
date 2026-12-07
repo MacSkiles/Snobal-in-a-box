@@ -47,7 +47,9 @@ DEFAULTS = {
         'screen': True,            # replace out-of-range values
     },
     'precip': {},                  # see snobal_box.precip
-    'model': {'max_h2o_vol': 0.01, 'max_z_s_0': 0.25},
+    'model': {'max_h2o_vol': 0.01, 'max_z_s_0': 0.25,
+              'melt_compaction': None,       # {max_density: 550, B: 0.4}
+              'min_height_above_snow': None},  # m, floor on sensor height
     'scenarios': {},               # {label: {knob: value, precip: {...}}}
     'observations': None,          # {file, time_column, depth_column, ...}
     'output': {'dir': 'output', 'figures': True, 'write_forcing': False},
@@ -98,8 +100,10 @@ def resolve_config(raw, base_dir):
         f['align_with'] = {'file': f['align_with']}
     if f['align_with']:
         f['align_with']['file'] = p(f['align_with']['file'])
-    if cfg['observations'] and cfg['observations'].get('file'):
-        cfg['observations']['file'] = p(cfg['observations']['file'])
+    obs = cfg['observations']
+    for block in (obs if isinstance(obs, list) else [obs] if obs else []):
+        if block.get('file'):
+            block['file'] = p(block['file'])
     cfg['output']['dir'] = p(cfg['output']['dir'])
 
     # ---- checks that should fail before anything is read

@@ -1,5 +1,7 @@
 """Timestep configuration and the model run loop."""
 
+import types
+
 import numpy as np
 import pandas as pd
 
@@ -49,9 +51,35 @@ def build_tstep_info(data_tstep=60, norm=60, medium=15, small=1,
     return tstep_info
 
 
+def _h2o_compact(max_density=550.0, B=0.4):
+    """snobal's densification by liquid water (Snobal.h2o_compact) with its
+    two constants exposed: the density the snowpack approaches as liquid
+    water is added (snobal: 550 kg/m3) and the added-water ratio at which
+    half of that is reached (snobal: 0.4)."""
+    max_density, B = float(max_density), float(B)
+
+    def h2o_compact(self):
+        if (not self.snowcover) or (self.snow_state.rho > max_density):
+            return
+        A = max_density - self.snow_state.rho
+        added = self.snow_state.melt
+        if self.input1.precip_now:
+            added = added + self.input1.m_rain
+        added = added / self.snow_state.m_s
+        if added > 0.000001:
+            self.snow_state.rho += A / (1 + B / added)
+            self.snow_state.z_s = self.snow_state.m_s / self.snow_state.rho
+            self.adj_layers()
+    return h2o_compact
+
+
 def run(forcing, snow_prop, meas_heights, elevation,
-        max_h2o_vol=0.01, max_z_s_0=0.25, tstep_info=None, verbose=False):
-    """Run the point model over a forcing DataFrame. Returns a DataFrame."""
+        max_h2o_vol=0.01, max_z_s_0=0.25, tstep_info=None, verbose=False,
+        melt_compaction=None):
+    """Run the point model over a forcing DataFrame. Returns a DataFrame.
+
+    ``melt_compaction`` ({max_density, B}) replaces snobal's constants for
+    densification by melt and rain; None keeps snobal's (550, 0.4)."""
     if tstep_info is None:
         tstep_info = build_tstep_info()
 
@@ -65,6 +93,9 @@ def run(forcing, snow_prop, meas_heights, elevation,
     }
 
     model = Snobal(params, tstep_info, snow_prop, meas_heights)
+    if melt_compaction:
+        model.h2o_compact = types.MethodType(
+            _h2o_compact(**melt_compaction), model)
 
     rows = forcing.iterrows()
     _, input1 = next(rows)

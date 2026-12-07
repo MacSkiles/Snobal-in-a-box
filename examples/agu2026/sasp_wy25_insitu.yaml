@@ -1,0 +1,46 @@
+# AGU 2026: Swamp Angel Study Plot (CO), WY2025, in situ forcing.
+#
+# WY2025 is the one year with a snow scale at the plot, so it has hourly SWE
+# as well as depth. Like Atwater, the baseline gets peak depth about right
+# and peak SWE about 20% low. Snow pits from the plot are a second SWE check.
+name: Swamp Angel WY2025 in situ
+
+site:
+  elevation_m: 3371
+  height_file: ../../data/swamp_angel/insitu/SwampAngel_WY25_inheight.properties.input
+  snow_file: ../../data/swamp_angel/insitu/SwampAngel_WY25_snow.properties.input
+
+forcing:
+  format: input
+  data_file: ../../data/swamp_angel/insitu/SwampAngel_WY25_snobal_Data.input
+  precip_file: ../../data/swamp_angel/insitu/SwampAngel_WY25_snobal_PrecipFile.input
+  water_year: 2025
+  timezone: Etc/GMT+7          # MST
+
+precip:
+  phase: file                  # lookup table on air temperature, as built
+  density: file
+
+observations:
+  - file: ../../data/swamp_angel/observations/sasp_obs_hourly.csv
+    time_column: time_hour_ending_MST
+    depth_column: depth_obs_m    # CSAS sonic depth
+    swe_column: swe_scale_mm     # snow scale (WY2025 only)
+  - name: pits
+    file: ../../data/swamp_angel/observations/sasp_snow_pits.csv
+    time_column: time
+    depth_column: HS_cm
+    depth_units: cm
+    swe_column: SWE_mm
+
+scenarios:
+  dew point phase:
+    precip: {rain_temperature: dewpoint_wet, phase: table, density: table}
+  undercatch + denser new snow:
+    snowfall_scale: 1.15
+    rho_snow_scale: 1.75
+    model:
+      melt_compaction: {max_density: 480, B: 1.0}
+
+output:
+  dir: ../../output

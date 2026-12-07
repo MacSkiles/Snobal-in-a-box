@@ -1,0 +1,31 @@
+{
+  "z": {
+    "air_temp_m": 2.0,
+    "soil_temp_m": 0.5,
+    "wind_speed_m": 5.0
+  },
+  "defaults": {
+    "relative_heights": true,
+    "max_active_layer_thickness_m": 0.25,
+    "normal_tstep_mass_thresh_kgm-2": 60.0,
+    "medium_tstep_mass_thresh_kgm-2": 25.0,
+    "small_tstep_mass_thresh_kgm-2": 1.0
+  },
+  "params": {
+    "elevation_m": 3358.8349609375,
+    "roughness_length_m": 0.005
+  },
+  "point": {
+    "lat": 37.90692,
+    "lon": -107.71132,
+    "ix": 319,
+    "iy": 64,
+    "pixel_x": 261839.296875,
+    "pixel_y": 4198808.0,
+    "offset_m": 254.69601016374244,
+    "cell_offset": [
+      2,
+      1
+    ]
+  }
+}

@@ -1,11 +1,21 @@
-The forcing data in this folder are licensed under the Creative Commons
+The data in this folder are licensed under the Creative Commons
 Attribution 4.0 International License (CC-BY-4.0):
 https://creativecommons.org/licenses/by/4.0/
 
-atwater/       Atwater Study Plot, UT: in situ station forcing, WY2022-WY2026,
-               snobal .input format.
-atwater_hrrr/  HRRR forcing extracted at the Atwater Study Plot
-               (40.5915 N, 111.6378 W), WY2021-WY2024, hourly, UTC.
+atwater/            Atwater Study Plot, UT: station forcing WY2020-WY2026,
+                    snobal .input format; observations/ holds plot snow
+                    depth and SNOTEL 1308 (Atwater) SWE and depth.
+atwater_hrrr/       HRRR forcing extracted at the Atwater Study Plot
+                    (40.5915 N, 111.6378 W), WY2021-WY2024, hourly, UTC.
+swamp_angel/        Swamp Angel Study Plot, CO: station forcing WY2006-WY2025
+                    built from Center for Snow and Avalanche Studies (CSAS)
+                    data; HRRR forcing at the plot WY2021-WY2024; sonic depth,
+                    snow scale SWE and snow pit observations.
+
+SNOTEL data are from the USDA NRCS National Water and Climate Center.
+Swamp Angel data are from the Center for Snow and Avalanche Studies,
+Silverton, CO. Please acknowledge both when using those files.
 
 Please cite: Skiles, M. (2026). snobal-box forcing data. DOI to be added
-when the data are archived on Zenodo.
+when the data are archived on Zenodo. See README.md in this folder for
+sources and processing.

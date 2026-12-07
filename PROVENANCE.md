@@ -19,6 +19,16 @@ converge, neutral-stability fluxes are used for that step instead of aborting
 the run. Every substitution is counted in the run summary
 (`neutral_stability_steps`).
 
+Two further run-time options, both off unless a configuration asks for them:
+
+- `model: {melt_compaction: {max_density, B}}` replaces, for that run only,
+  the two constants of `Snobal.h2o_compact` (densification by melt and rain;
+  snobal uses 550 kg/m3 and 0.4). The replacement is a copy of the vendored
+  method with the constants as arguments, bound to the model instance.
+- `model: {min_height_above_snow: m}` floors the wind, temperature and
+  humidity heights passed to `libsnobal.hle1` at that value, for snow deeper
+  than the sensors are high.
+
 Everything outside `_pysnobal/` is original to this package.
 
 TODO before publishing: confirm the "no physics changes" line against a

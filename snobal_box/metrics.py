@@ -106,8 +106,17 @@ def mass_balance(out, forcing, initial_swe):
 
 
 def read_observations(cfg, tz):
-    """Read an observation CSV described by the ``observations`` config
-    block. Returns a dict of Series in model units (depth m, SWE mm)."""
+    """Read the observation CSV(s) described by the ``observations`` config
+    block: one mapping, or a list of them. Returns a dict of Series in model
+    units (depth m, SWE mm), keyed ``depth`` and ``swe``, or
+    ``<name>_depth`` and ``<name>_swe`` for a block that has a ``name``
+    (for example a second set of observations such as snow pits)."""
+    if isinstance(cfg, (list, tuple)):
+        out = {}
+        for block in cfg:
+            out.update(read_observations(block, tz))
+        return out
+    pre = f"{cfg['name']}_" if cfg.get('name') else ''
     raw = pd.read_csv(cfg['file'])
     t = pd.to_datetime(raw[cfg.get('time_column', 'time')])
     t = t.dt.tz_localize(cfg.get('timezone', tz)) if t.dt.tz is None \
@@ -117,10 +126,10 @@ def read_observations(cfg, tz):
     to_mm = {'mm': 1.0, 'cm': 10.0, 'm': 1000.0, 'in': 25.4}
     if cfg.get('depth_column'):
         s = pd.to_numeric(raw[cfg['depth_column']], errors='coerce')
-        out['depth'] = pd.Series(
+        out[pre + 'depth'] = pd.Series(
             s.values * to_m[cfg.get('depth_units', 'm')], index=t).sort_index()
     if cfg.get('swe_column'):
         s = pd.to_numeric(raw[cfg['swe_column']], errors='coerce')
-        out['swe'] = pd.Series(
+        out[pre + 'swe'] = pd.Series(
             s.values * to_mm[cfg.get('swe_units', 'mm')], index=t).sort_index()
     return out
