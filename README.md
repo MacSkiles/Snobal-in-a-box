@@ -1,6 +1,6 @@
 # snobal-box
 
-[![tests](https://github.com/MacSkiles/snobal-in-a-box/actions/workflows/tests.yml/badge.svg)](https://github.com/MacSkiles/snobal-in-a-box/actions/workflows/tests.yml) [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/MacSkiles/snobal-in-a-box/blob/main/notebooks/snobal_box_quickstart.ipynb)
+[![tests](https://github.com/MacSkiles/snobal-in-a-box/actions/workflows/tests.yml/badge.svg)](https://github.com/MacSkiles/snobal-in-a-box/actions/workflows/tests.yml) [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24948522.svg)](https://doi.org/10.5281/zenodo.24948522) [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/MacSkiles/snobal-in-a-box/blob/main/notebooks/snobal_box_quickstart.ipynb)
 
 snobal-box runs the snobal point snow energy and mass balance model
 (Marks et al., 1999) from a single YAML configuration file, using either the
@@ -155,7 +155,8 @@ configurations.
 
 ## Data
 
-All forcing is hourly. See `data/README.md` for sources and processing.
+All forcing is hourly. See `data/README.md` for sources and processing, and
+[Zenodo](https://doi.org/10.5281/zenodo.24948522) for the archived dataset.
 
 | Folder | Contents |
 |---|---|
@@ -213,7 +214,7 @@ Tables go to `output/agu2026/`. What they show:
   snow density x1.75 and melt densification capped at 480 kg/m3 (B = 1.0)
   bring peak SWE within 5% at Atwater WY2024-26 and 8% at Swamp Angel
   WY2025 with depth about unchanged. (WY2023 at Atwater is the exception;
-  its precipitation input is already scaled and is provisional.)
+  its precipitation input is uncertain.)
 - **HRRR is low on SWE.** HRRR precipitation is 48-65% (Atwater) and
   80-86% (Swamp Angel) of the station gauge, and HRRR air temperature (open
   cell, Oct-Jun) is 1.2-1.7 C colder. Precipitation phase is a small term at
@@ -229,8 +230,17 @@ Tables go to `output/agu2026/`. What they show:
 
 Code is released under the MIT License (`LICENSE`). The physics core is
 PySnobal 0.2.3 (CC0, a work of the US government); see `PROVENANCE.md`.
-Data in `data/` are released under CC-BY-4.0 (`data/LICENSE`). A Zenodo DOI
-will be added when the forcings are archived.
+Data in `data/` are released under CC-BY-4.0 (`data/LICENSE`) and archived
+on Zenodo. If you use them, please cite:
+
+> Skiles, S. M. (2026). Hourly point forcing and snow observations for Snobal
+> at Atwater Study Plot (Utah) and Swamp Angel Study Plot (Colorado)
+> (Version 1.0) [Data set]. Zenodo. https://doi.org/10.5281/zenodo.24948522
+
+Swamp Angel data come from the Center for Snow and Avalanche Studies
+(acknowledge CSAS and cite Landry et al. 2014,
+https://doi.org/10.1002/2013WR013711). Atwater Study Plot is described in
+Skiles et al. (2022), https://doi.org/10.1002/hyp.14558.
 
 Sites: Atwater Study Plot (UT) and Swamp Angel Study Plot (CO). Senator Beck
 Study Plot (CO) will follow.

@@ -1,7 +1,9 @@
 # Data
 
 Hourly point forcing for snobal and the observations used to evaluate it.
-Licensed CC-BY-4.0 (`LICENSE`). Times are local standard time (MST, UTC-7)
+Licensed CC-BY-4.0 (`LICENSE`). The forcing and depth records are archived,
+with fuller processing notes and the timestamped CSV versions, at
+https://doi.org/10.5281/zenodo.24948522 (Skiles 2026). Times are local standard time (MST, UTC-7)
 unless a file says otherwise; there is no daylight saving anywhere.
 
 ## Atwater Study Plot, UT (40.5915 N, 111.6378 W, 2672 m)
@@ -16,13 +18,13 @@ first record is Oct 1 00:00 MST except where noted.
 
 | WY | Notes |
 |---|---|
-| 2020 | Starts 2019-12-20 13:00 (radiometer installed) with 1.295 m of snow; initial density 300 kg/m3 (estimate) |
-| 2021 | Starts 2020-10-01 01:00 (source logger clock shifted onto MST). Incoming longwave about 20-35 W/m2 lower than in other years (sensor or processing, unresolved) |
-| 2022 | Precipitation = Alta Guard gauge x 1.40 |
-| 2023 | Precipitation about 2.1 x Alta Guard; source not yet documented. **Provisional**: snow exceeds 5 m and buries the sensors, so run with `model: {min_height_above_snow: 0.5}` |
-| 2024 | Precipitation from SNOTEL 1308, unscaled. The original precipitation file was one day late; this file has `m_pp` moved 24 h earlier and phase and density rebuilt |
-| 2025 | Station gauge |
-| 2026 | Station gauge; record ends May 31. The AGU 2026 runs start Nov 1 with precipitation x 0.956 (see `examples/agu2026/run_agu2026.py`) |
+| 2020 | Plot gauge. Starts 2019-12-20 13:00 (radiometer installed) with 1.295 m of snow; initial density 300 kg/m3 (estimate) |
+| 2021 | Plot gauge. Starts 2020-10-01 01:00 (source logger clock shifted onto MST). Incoming longwave about 20-35 W/m2 lower than in other years (sensor or processing, unresolved) |
+| 2022 | Alta Guard gauge (UDOT Snow Safety Program) x 1.40 for undercatch |
+| 2023 | SNOTEL 1308, but the total (2741 mm Oct-Jun) matches neither SNOTEL 1308 (gauge nearly buried Feb-Jun) nor Alta Guard: **uncertain**. Met variables 1 h late Mar-Sep (daylight time in the source). Snow exceeds 5 m and buries the sensors, so run with `model: {min_height_above_snow: 0.5}` |
+| 2024 | SNOTEL 1308. The original precipitation file was one day late; this file has `m_pp` moved 24 h earlier and phase and density rebuilt |
+| 2025 | SNOTEL 1308. Met variables 1 h late Mar-Sep (daylight time in the source) |
+| 2026 | SNOTEL 1308; record ends May 31. The AGU 2026 runs start Nov 1 with precipitation x 0.956 (see `examples/agu2026/run_agu2026.py`) |
 
 Built recipe (WY2020-2021 rebuilt from the plot's raw logger files to match
 WY2022-2026): `S_n` net solar (>= 0), `I_lw` incoming longwave, `e_a` from RH
@@ -32,6 +34,9 @@ pressure scaled to ice below 0 C, Magnus 17.67/243.5) and air temperature
 otherwise, with phase and density from the lookup table in
 `snobal_box/phase.py`; `precip: {rain_temperature: dewpoint_wet}` applies
 the same rule to any year.
+
+Credit: Atwater Study Plot is described in Skiles, Clark and Ragar (2022),
+Hydrological Processes 36(3), https://doi.org/10.1002/hyp.14558.
 
 ### `atwater/observations/atwater_obs_hourly.csv`
 
@@ -56,6 +61,12 @@ WY2021-2024, times in UTC, snobal variables (preset `hrrr_extract`).
 Precipitation, air temperature and vapor pressure are the same in both.
 
 ## Swamp Angel Study Plot, CO (37.9069 N, 107.7113 W, 3371 m)
+
+Swamp Angel Study Plot data are collected, maintained and provided by the
+Center for Snow and Avalanche Studies (CSAS), Silverton, Colorado
+(https://snowstudies.org). Anyone using these files should acknowledge CSAS
+and cite Landry, Buck, Raleigh and Clark (2014), Water Resources Research 50,
+1773-1788, https://doi.org/10.1002/2013WR013711.
 
 ### `swamp_angel/insitu/`: station forcing, `.input` files, WY2006-WY2025
 

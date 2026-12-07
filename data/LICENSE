@@ -16,6 +16,12 @@ SNOTEL data are from the USDA NRCS National Water and Climate Center.
 Swamp Angel data are from the Center for Snow and Avalanche Studies,
 Silverton, CO. Please acknowledge both when using those files.
 
-Please cite: Skiles, M. (2026). snobal-box forcing data. DOI to be added
-when the data are archived on Zenodo. See README.md in this folder for
-sources and processing.
+Please cite: Skiles, S. M. (2026). Hourly point forcing and snow
+observations for Snobal at Atwater Study Plot (Utah) and Swamp Angel Study
+Plot (Colorado) (Version 1.0) [Data set]. Zenodo.
+https://doi.org/10.5281/zenodo.24948522
+
+Swamp Angel: also cite Landry et al. (2014),
+https://doi.org/10.1002/2013WR013711. Atwater: Skiles et al. (2022),
+https://doi.org/10.1002/hyp.14558. See README.md in this folder for sources
+and processing.
